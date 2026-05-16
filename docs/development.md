@@ -25,17 +25,29 @@ http://localhost:5173
 
 If the screen is opened with `localhost`, the app asks the backend for the computer's LAN address and uses that in the QR code.
 
-You can force a fixed URL when needed:
-
-```powershell
-$env:PUBLIC_BASE_URL="http://YOUR_LAN_IP:5173"; npm.cmd run dev
-```
-
-On a deployed server, use the public host:
+You can force a fixed URL when needed with a local config file:
 
 ```bash
-PUBLIC_BASE_URL=https://tetris.your-domain.com npm start
+cp config/app.config.example.json config/app.config.json
 ```
+
+Then edit `config/app.config.json`:
+
+```json
+{
+  "publicBaseUrl": "http://YOUR_LAN_IP:5173"
+}
+```
+
+On a deployed server behind Apache, use the public host:
+
+```json
+{
+  "publicBaseUrl": "https://tetris.your-domain.com"
+}
+```
+
+The real `config/app.config.json` file is ignored by git, so each deployment can keep its own value.
 
 ## Production Testing
 

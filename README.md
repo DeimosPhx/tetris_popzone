@@ -80,21 +80,31 @@ $env:PORT=8080; npm start
 
 ## Public Controller URL
 
-For real deployments, or if you want to force a fixed local IP, set `PUBLIC_BASE_URL`.
-
-Local fixed-IP example:
-
-```powershell
-$env:PUBLIC_BASE_URL="http://192.168.1.25:5173"; npm.cmd run dev
-```
-
-Production example:
+For deployments behind Apache, set the public URL in a server-local config file:
 
 ```bash
-PUBLIC_BASE_URL=https://tetris.your-domain.com npm start
+cp config/app.config.example.json config/app.config.json
+nano config/app.config.json
 ```
 
-When `PUBLIC_BASE_URL` is set, QR codes always use it. When it is not set, the app uses:
+Example:
+
+```json
+{
+  "publicBaseUrl": "https://tetris.your-domain.com"
+}
+```
+
+`config/app.config.json` is ignored by git so each server can keep its own URL.
+
+QR code URL priority is:
+
+1. `config/app.config.json` with `publicBaseUrl`;
+2. `.env` with `PUBLIC_BASE_URL=...`;
+3. process environment variable `PUBLIC_BASE_URL`;
+4. automatic local fallback.
+
+When no public URL is configured, the app uses:
 
 - the computer's LAN address if the screen was opened from `localhost`;
 - the current browser origin for normal hosted URLs.

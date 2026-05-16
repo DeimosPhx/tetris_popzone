@@ -1,11 +1,13 @@
 import express from "express";
 import { createServer } from "node:http";
+import { existsSync, readFileSync } from "node:fs";
 import { networkInterfaces } from "node:os";
 import { Server } from "socket.io";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const rootDir = path.resolve(__dirname, "..");
 const app = express();
 const server = createServer(app);
 const io = new Server(server, {
@@ -17,9 +19,57 @@ const io = new Server(server, {
 
 const PORT = Number(process.env.PORT ?? 3001);
 const rooms = new Map();
+const runtimeConfig = loadRuntimeConfig();
 
 function normalizeBaseUrl(url) {
   return url?.trim().replace(/\/+$/, "");
+}
+
+
+function parseDotEnvValue(value) {
+  const trimmed = value.trim();
+  if (
+    (trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+    (trimmed.startsWith("'") && trimmed.endsWith("'"))
+  ) {
+    return trimmed.slice(1, -1);
+  }
+  return trimmed;
+}
+
+function readDotEnv(filePath) {
+  if (!existsSync(filePath)) return {};
+
+  return readFileSync(filePath, "utf8")
+    .split(/\r?\n/)
+    .reduce((values, line) => {
+      const trimmed = line.trim();
+      if (!trimmed || trimmed.startsWith("#")) return values;
+
+      const separatorIndex = trimmed.indexOf("=");
+      if (separatorIndex === -1) return values;
+
+      const key = trimmed.slice(0, separatorIndex).trim();
+      const value = trimmed.slice(separatorIndex + 1);
+      values[key] = parseDotEnvValue(value);
+      return values;
+    }, {});
+}
+
+function readJsonConfig(filePath) {
+  if (!existsSync(filePath)) return {};
+  return JSON.parse(readFileSync(filePath, "utf8"));
+}
+
+function loadRuntimeConfig() {
+  const dotEnv = readDotEnv(path.join(rootDir, ".env"));
+  const jsonConfig = readJsonConfig(path.join(rootDir, "config/app.config.json"));
+
+  return {
+    publicBaseUrl: normalizeBaseUrl(
+      jsonConfig.publicBaseUrl || jsonConfig.baseUrl || dotEnv.PUBLIC_BASE_URL || process.env.PUBLIC_BASE_URL
+    )
+  };
 }
 
 function getRoom(roomId) {
@@ -72,7 +122,7 @@ app.get("/api/health", (_req, res) => {
 app.get("/api/network", (req, res) => {
   const host = req.headers.host?.split(":")[0] || findLanAddress();
   const protocol = req.headers["x-forwarded-proto"] || req.protocol || "http";
-  const configuredBaseUrl = normalizeBaseUrl(process.env.PUBLIC_BASE_URL);
+  const configuredBaseUrl = runtimeConfig.publicBaseUrl;
   const lanAddress = findLanAddress();
   const requestPort = req.headers.host?.split(":")[1] || String(PORT);
 

@@ -374,6 +374,10 @@ function GameScreen({ roomId, mode }: { roomId: string; mode: Mode }) {
   const lastTick = useRef(0);
   const playerCount = 2;
   const controllerUrl = `${controllerBaseUrl}/controller/${roomId}`;
+  const connectedPlayers = useMemo(
+    () => new Set(room.controllers.map((controller) => controller.playerId)),
+    [room.controllers]
+  );
 
   useEffect(() => {
     QRCode.toDataURL(controllerUrl, { margin: 1, width: 260 }).then(setQr);
@@ -421,19 +425,19 @@ function GameScreen({ roomId, mode }: { roomId: string; mode: Mode }) {
     let frame = 0;
     const loop = (time: number) => {
       setPlayers((current) => {
+        if (connectedPlayers.size === 0) return current;
         const maxLevel = Math.max(current[1].level, playerCount === 2 ? current[2].level : 1);
         const interval = Math.max(150, 760 - maxLevel * 55);
         if (time - lastTick.current < interval) return current;
         lastTick.current = time;
-        return tickPlayers(current, playerCount);
+        return tickPlayers(current, playerCount, connectedPlayers);
       });
       frame = requestAnimationFrame(loop);
     };
     frame = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(frame);
-  }, [playerCount]);
+  }, [playerCount, connectedPlayers]);
 
-  const connectedPlayers = new Set(room.controllers.map((controller) => controller.playerId));
   const winner = playerCount === 2 ? getWinner(players) : null;
 
   return (
@@ -487,9 +491,14 @@ function applyPlayerAction(
   return next;
 }
 
-function tickPlayers(players: Record<PlayerId, PlayerState>, playerCount: number) {
+function tickPlayers(
+  players: Record<PlayerId, PlayerState>,
+  playerCount: number,
+  connectedPlayers: ReadonlySet<PlayerId>
+) {
   let next = { ...players };
   ([1, 2] as PlayerId[]).slice(0, playerCount).forEach((playerId) => {
+    if (!connectedPlayers.has(playerId)) return;
     const result = stepPlayer(next[playerId]);
     next = { ...next, [playerId]: result.player };
     if (playerCount === 2 && result.attack > 0) {

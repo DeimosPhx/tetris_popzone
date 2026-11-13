@@ -197,6 +197,6 @@ io.on("connection", (socket) => {
   });
 });
 
-server.listen(PORT, "0.0.0.0", () => {
+server.listen(PORT, process.env.HOST || "127.0.0.1", () => {
   console.log(`Phone Tetris server listening on http://localhost:${PORT}`);
 });
